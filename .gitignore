@@ -1,0 +1,23 @@
+# Dependencies and generated builds
+node_modules/
+dist/
+.vercel/
+coverage/
+android/
+ios/
+
+# Local secrets and settings
+.env
+.env.*
+!.env.example
+*.local
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local artwork drafts and review files
+backup-v1-*/
+assets/Additionals/
+*-review.jpg

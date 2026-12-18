@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#061c1c" />
+    <title>Agent Capy • The Secret Entrance</title>
+    <link rel="icon" href="./icon-192.png" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <section id="game" hidden>
+        <header>
+          <span id="hearts"></span><time></time
+          ><img
+            id="card"
+            alt="Access card missing"
+            src="./art/intel-access-card.webp"
+          /><button data-do="pause" aria-label="Pause" class="round">Ⅱ</button>
+        </header>
+        <canvas aria-label="Swipe to steer, tap to stop"></canvas
+        ><output role="status"></output>
+      </section>
+      <section id="menu"></section>
+    </main>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

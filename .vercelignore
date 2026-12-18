@@ -1,0 +1,8 @@
+backup-v1-*/
+*-review.jpg
+assets/Additionals/
+dist/
+node_modules/
+.git/
+.env
+.env.*

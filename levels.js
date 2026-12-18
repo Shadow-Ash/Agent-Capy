@@ -1,0 +1,29 @@
+export const MISSIONS = [
+ ["The Secret Entrance","Find the access card and reach the elevator.","Access card","A hidden entrance leads into the underground facility. Recover the card before security detects you.","The access card reveals a restricted control room.", "#84b975",95,1,[]],
+ ["Security Control Room","Retrieve the security access codes.","Security codes","Surveillance cameras and pulsing laser corridors guard the security console.","Access codes expose the chemical research wing.","#64b7ad",92,2,["laser","camera"]],
+ ["Chemical Experiments","Steal the experimental research files.","Research files","Avoid unstable chemical spills and roaming mutants.","Experiments are turning local creatures into mind-controlled guards.","#a2b55c",90,2,["spill","camera"]],
+ ["Robot Factory","Download the robot-control blueprints.","Robot blueprints","Security bots patrol moving production corridors. Use conveyors wisely.","The scientist is building a remotely controlled robot army.","#8ab0c9",87,3,["conveyor","laser"]],
+ ["The Experiment Prison","Retrieve the secret prisoner experiment records.","Prison records","Cross the containment cells without alerting the mutant guards.","Prisoners are being used to test the scientist's control technology.","#b0a1be",85,3,["spill","door","camera"]],
+ ["The Power Core","Retrieve the reactor's classified schematics.","Reactor schematics","Time your passage through fireballs, electricity and retracting spikes.","The reactor can power a continent-wide transmission array.","#d8a45e",82,3,["fire","spike","laser"]],
+ ["Classified Archives","Download the master project files.","Master files","Bypass the vault security and retrieve the data before lockdown.","Project HIVE plans to hijack every connected security network.","#82a4e0",80,4,["camera","door","laser"]],
+ ["The Laser Maze","Obtain the final encryption key.","Encryption key","Move between laser pulses and timed security doors.","The encryption key grants access to the scientist's private chamber.","#cf8492",78,4,["laser","door","spike"]],
+ ["The Mad Scientist's Chamber","Retrieve the master blueprint and escape his security system.","Master blueprint","Reach the prototype control station while avoiding elite guards and turrets.","The blueprint reveals a shutdown code for Project HIVE.","#9dc2a3",76,4,["camera","fire","laser","door"]],
+ ["The Ultimate Escape","Escape the facility with all classified intelligence!","Escape override","The facility is in lockdown. Recover the emergency override and reach the final elevator.","The override opened the surface elevator. Project HIVE is exposed.","#f09a78",75,5,["laser","fire","door","spike","spill","conveyor","camera"]]
+].map(([name,objective,intel,brief,reveal,color,seconds,enemies,types],id)=>({id,name,objective,intel,brief,reveal,color,seconds,enemies,types}));
+export const W=11,H=15;
+export const DIRS={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+export const key=(x,y)=>y*W+x;
+export const same=(a,b)=>a.x===b.x&&a.y===b.y;
+export function rng(seed){let n=seed>>>0;return()=>{n=(n+0x6D2B79F5)>>>0;let t=Math.imul(n^(n>>>15),1|n);t^=t+Math.imul(t^(t>>>7),61|t);return((t^(t>>>14))>>>0)/4294967296}}
+function shuffle(a,r){for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+export function pathfind(grid,start,end){const q=[start],prev=new Map([[key(start.x,start.y),null]]);for(let i=0;i<q.length;i++){const p=q[i];if(same(p,end)){const path=[];let at=p;while(at){path.push(at);at=prev.get(key(at.x,at.y))}return path.reverse()}for(const [dx,dy] of Object.values(DIRS)){const x=p.x+dx,y=p.y+dy,k=key(x,y);if(grid[y]?.[x]===0&&!prev.has(k)){prev.set(k,p);q.push({x,y})}}}return []}
+export function makeLevel(id){const m=MISSIONS[id];if(!m)throw new RangeError("Invalid mission");const r=rng(98731+id*17681),grid=Array.from({length:H},()=>Array(W).fill(1)),start={x:1,y:1},exit={x:W-2,y:H-2},stack=[start];grid[1][1]=0;
+while(stack.length){const p=stack.at(-1),choices=shuffle(Object.values(DIRS).map(([dx,dy])=>({x:p.x+dx*2,y:p.y+dy*2})).filter(n=>n.x>0&&n.x<W-1&&n.y>0&&n.y<H-1&&grid[n.y][n.x]===1),r);if(!choices.length){stack.pop();continue}const n=choices[0];grid[(p.y+n.y)/2][(p.x+n.x)/2]=0;grid[n.y][n.x]=0;stack.push(n)}
+const walls=[];for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)if(grid[y][x]&&((!grid[y][x-1]&&!grid[y][x+1])||(!grid[y-1][x]&&!grid[y+1][x])))walls.push({x,y});shuffle(walls,r).slice(0,5+Math.floor(id/3)).forEach(p=>grid[p.y][p.x]=0);
+const cells=[];for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)if(!grid[y][x])cells.push({x,y});
+const route=pathfind(grid,start,exit),candidates=cells.filter(p=>!same(p,start)&&!same(p,exit)&&Math.abs(p.x-1)+Math.abs(p.y-1)>7);
+const off=candidates.filter(p=>!route.some(n=>same(n,p)));const intel=shuffle(off.length?off:candidates,r)[0];const reserved=new Set([key(start.x,start.y),key(exit.x,exit.y),key(intel.x,intel.y)]);
+const available=shuffle(cells.filter(p=>!reserved.has(key(p.x,p.y))&&Math.abs(p.x-1)+Math.abs(p.y-1)>3),r);
+const hazards=[];for(let i=0;i<(m.types.length?4+id:0);i++){const p=available.pop();if(!p)break;const type=m.types[i%m.types.length];hazards.push({...p,type,phase:r()*3,dir:shuffle(Object.values(DIRS).filter(([dx,dy])=>grid[p.y+dy]?.[p.x+dx]===0),r)[0]||[0,0]});reserved.add(key(p.x,p.y))}
+const enemies=[];for(let i=0;i<m.enemies;i++){const p=available.pop();if(!p)break;const neigh=shuffle(Object.values(DIRS).map(([dx,dy])=>({x:p.x+dx,y:p.y+dy})).filter(n=>grid[n.y]?.[n.x]===0&&!reserved.has(key(n.x,n.y))),r);if(!neigh.length)continue;enemies.push({a:p,b:neigh[0],kind:id===2||id===4?"mutant":id===3?"robot":"guard",period:Math.max(.7,1.7-id*.08),phase:r(),x:p.x,y:p.y});reserved.add(key(p.x,p.y))}
+return{...m,grid,start,exit,intelPos:intel,hazards,enemies,routeLength:pathfind(grid,start,intel).length+pathfind(grid,intel,exit).length-2}}

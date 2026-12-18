@@ -1,0 +1,45 @@
+<p align="center">
+  <img src="assets/branding/game-logo.png" alt="Agent Capy" width="340">
+</p>
+
+<p align="center"><strong>One capybara. One secret mission.</strong></p>
+
+Deep beneath the city, a mad scientist is preparing an experiment that could change the world forever. At spy headquarters, Agent Capy receives his most dangerous assignment yet.
+
+Armed with nothing but his courage and emerald cape, he enters a heavily guarded laboratory. His mission is simple: recover the access card, evade the security dogs, and make it to the elevator before time runs out.
+
+<p align="center">
+  <img src="runtime-assets/capy-portrait.png" alt="Agent Capy" width="180">
+  <img src="assets/enemies/scientist-reference.png" alt="The mad scientist" width="230">
+</p>
+
+## Play
+
+**Live demo:** Coming soon.
+
+The current prototype features Level 01 — The Secret Entrance, a responsive 2D maze adventure with illustrated story scenes, intelligent guards and a two-minute escape mission.
+
+- Mobile: swipe to move or turn; tap to stop.
+- Desktop: hold WASD or arrow keys.
+
+## Run locally
+
+Requires Node.js 24 and npm.
+
+```bash
+git clone https://github.com/Shadow-Ash/Agent-Capy.git
+cd Agent-Capy
+npm ci
+npm run build
+npm start
+```
+
+Open [http://localhost:5173](http://localhost:5173).
+
+For deployment, import this repository into Vercel. The build configuration is included.
+
+Run `npm test` for the automated tests. The original character artwork and normalized runtime sprites are retained for reproducible builds.
+
+## License
+
+Free to play and evaluate for personal use. Modification, redistribution, and commercial reuse require prior written permission. See [LICENSE](LICENSE). Third-party components retain their respective licenses.
