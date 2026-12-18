@@ -15,7 +15,7 @@ Armed with nothing but his courage and emerald cape, he enters a heavily guarded
 
 ## Play
 
-**Live demo:** Coming soon.
+**Live demo:** https://agent-capy.vercel.app/
 
 The current prototype features Level 01 — The Secret Entrance, a responsive 2D maze adventure with illustrated story scenes, intelligent guards and a two-minute escape mission.
 
