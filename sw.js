@@ -24,6 +24,8 @@ self.addEventListener("fetch", (e) => {
   const r = e.request;
   if (
     r.method !== "GET" ||
+    new URL(r.url).pathname.startsWith("/api/") ||
+    new URL(r.url).pathname.endsWith("/stats.html") ||
     new URL(r.url).origin !== location.origin ||
     r.headers.has("range")
   )

@@ -1,4 +1,4 @@
-export const MAP = [
+const first = [
   "###############",
   "#.....#.......#",
   "#.###.#.#####.#",
@@ -23,7 +23,8 @@ export const MAP = [
   "#...#.......#.#",
   "###############",
 ];
-export const W = 15,
+export let MAP = first,
+  W = 15,
   H = 23,
   START = 16,
   CARD = 17 * W + 1,
@@ -33,9 +34,10 @@ const offsets = Object.values(dirs);
 export const walk = (i) => MAP[Math.floor(i / W)]?.[i % W] === ".";
 export const x = (i) => i % W,
   y = (i) => Math.floor(i / W);
-const edges = MAP.join("")
-  .split("")
-  .map((_, i) => offsets.map((d) => i + d).filter(walk));
+const buildEdges = () =>
+  MAP.join("")
+    .split("")
+    .map((_, i) => offsets.map((d) => i + d).filter(walk));
 export function route(a, b) {
   const prev = new Int16Array(W * H).fill(-1),
     q = [a];
@@ -55,6 +57,38 @@ export function route(a, b) {
   }
   return [];
 }
+let edges = buildEdges();
+const lab = [
+  "###############",
+  "#.....#...#...#",
+  "#####.#.#.#.#.#",
+  "#...#...#...#.#",
+  "###.#.#####.#.#",
+  "#...#.....#...#",
+  "#.#####.#.###.#",
+  "#.....#.#.....#",
+  "#.###.#.#####.#",
+  "#.#...#...#..##",
+  "#.#.#####.#.#.#",
+  "#...#.....#.#.#",
+  "###.#.###.#.#.#",
+  "#...#...#...#.#",
+  "#.#####.#####.#",
+  "#.....#...#...#",
+  "#.###.###.#.###",
+  "#...#.....#...#",
+  "###.#######.#.#",
+  "#...#...#...#.#",
+  "#.#####.#.###.#",
+  "#.#.....#...#.#",
+  "#.#.#######.#.#",
+  "#...#.....#...#",
+  "#.###.###.###.#",
+  "#.....#.#.....#",
+  "#.#####.#####.#",
+  "#.............#",
+  "###############",
+];
 function actor(i) {
   return { i, to: i, x: x(i), y: y(i), left: 0, face: W, elapsed: 0 };
 }
@@ -63,12 +97,29 @@ const paths = [
   [1, 13, 5, 13, 5, 15, 1, 13],
   [9, 19, 11, 17, 11, 21, 7, 21],
 ];
-export function makePrototype() {
-  const guards = paths.map((p) => {
+export function makePrototype(level = 1) {
+  MAP = level === 2 ? lab : first;
+  H = MAP.length;
+  EXIT = level === 2 ? 27 * W + 7 : 21 * W + 13;
+  CARD = level === 2 ? -1 : 17 * W + 1;
+  edges = buildEdges();
+  const guards = (
+    level === 2
+      ? [
+          [9, 5],
+          [5, 11],
+          [11, 17],
+          [3, 23],
+          [11, 25],
+        ]
+      : paths
+  ).map((p, j) => {
     let points = [];
     for (let j = 0; j < p.length; j += 2) points.push(p[j] + p[j + 1] * W);
     return {
       ...actor(points[0]),
+      kind:
+        level === 2 ? ["catwing", "gillcrawler", "shellhorn"][j % 3] : "guard",
       points,
       index: 1,
       mode: "patrol",
@@ -78,12 +129,13 @@ export function makePrototype() {
     };
   });
   return {
+    level,
     player: actor(START),
     guards,
     health: 3,
     time: 0,
-    remaining: 120,
-    intel: false,
+    remaining: level === 2 ? 150 : 120,
+    intel: level === 2,
     status: "playing",
     events: [],
     invulnerable: 0,
@@ -109,7 +161,7 @@ function begin(a, to, duration) {
 }
 function advance(a, dt) {
   if (!a.left) return;
-  a.left = Math.max(0, a.left - dt);
+  a.left = a.left - dt < 1e-8 ? 0 : a.left - dt;
   a.elapsed += dt;
   const k = a.left / a.duration;
   a.x = x(a.to) + (x(a.i) - x(a.to)) * k;
@@ -156,8 +208,20 @@ function guard(s, g, dt) {
     return;
   }
   if (g.mode === "patrol") {
-    if (g.i === g.points[g.index]) g.index = (g.index + 1) % g.points.length;
-    target = g.points[g.index];
+    const choices = edges[g.i].filter(
+      (i) =>
+        i !== EXIT &&
+        i !== START &&
+        i !== CARD &&
+        !s.guards.some((o) => o !== g && (o.i === i || o.to === i)),
+    );
+    const forward = choices.filter((i) => i !== g.previous);
+    const options = forward.length ? forward : choices;
+    if (!options.length) {
+      g.wait = 0.2;
+      return;
+    }
+    target = options[Math.floor((s.random || Math.random)() * options.length)];
   }
   const next = route(g.i, target)[0];
   if (next == null || next === EXIT || next === CARD || next === START) {
@@ -167,12 +231,18 @@ function guard(s, g, dt) {
     g.index = (g.index + 1) % g.points.length;
     return;
   }
-  begin(g, next, g.mode === "chase" ? 0.25 : g.mode === "search" ? 0.34 : 0.48);
+  g.previous = g.i;
+  begin(
+    g,
+    next,
+    ((g.mode === "chase" ? 0.25 : g.mode === "search" ? 0.34 : 0.48) / 0.8) *
+      (g.kind === "shellhorn" ? 1.25 : 1),
+  );
 }
 export function update(s, dt) {
   if (s.status !== "playing") return;
   s.time += dt;
-  s.remaining = Math.max(0, 120 - s.time);
+  s.remaining = Math.max(0, (s.level === 2 ? 150 : 120) - s.time);
   s.invulnerable = Math.max(0, s.invulnerable - dt);
   if (!s.remaining) {
     s.status = "failed";
@@ -198,7 +268,7 @@ export function update(s, dt) {
       s.queued = 0;
     }
     if (s.dir && walk(p.i + s.dir)) {
-      begin(p, p.i + s.dir, 0.2);
+      begin(p, p.i + s.dir, 0.25);
       if (!s.hold) s.dir = 0;
     } else s.dir = 0;
   }

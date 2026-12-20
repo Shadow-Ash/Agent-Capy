@@ -65,7 +65,8 @@ try {
       returnByValue: true,
       awaitPromise: true,
     });
-    if (r.exceptionDetails) throw Error(r.exceptionDetails.text);
+    if (r.exceptionDetails)
+      throw Error(JSON.stringify([r.exceptionDetails, errors]));
     return r.result.value;
   };
   const shot = async (n) => {
@@ -73,7 +74,7 @@ try {
       format: "jpeg",
       quality: 87,
     });
-    await writeFile(n + ".jpg", Buffer.from(r.data, "base64"));
+    await writeFile(join(profile, n + ".jpg"), Buffer.from(r.data, "base64"));
   };
   const size = async (width, height) => {
     await call("Emulation.setDeviceMetricsOverride", {
@@ -88,10 +89,15 @@ try {
     await ev("document.querySelector('[data-do=" + a + "]').click()");
     await delay(160);
   };
+  await call("Page.addScriptToEvaluateOnNewDocument", {
+    source: "Math.random=()=>.3",
+  });
   await call("Runtime.enable");
   await call("Page.enable");
   await size(390, 844);
-  await call("Page.navigate", { url: "http://localhost:5173" });
+  await call("Page.navigate", {
+    url: "http://localhost:" + (process.env.PORT || 5173),
+  });
   await delay(1100);
   await shot("home-review");
   await click("story");
@@ -196,7 +202,7 @@ try {
           key +
           "'}))",
       );
-      await delay(245);
+      await delay(325);
       pos = n;
     }
     if (goal === CARD)
@@ -208,6 +214,25 @@ try {
   await shot("result-review");
   console.log(await ev("document.body.innerText"), errors);
   assert.ok(await ev("document.body.innerText.includes('Mission complete')"));
+  await click("descend");
+  await click("start");
+  const engine = await import("./prototype.js");
+  engine.makePrototype(2);
+  pos = START;
+  for (const n of route(pos, engine.EXIT)) {
+    const k = Object.keys(dirs).find((d) => dirs[d] === n - pos),
+      key = "Arrow" + k[0].toUpperCase() + k.slice(1);
+    await keyEvent("keydown", key);
+    await keyEvent("keyup", key);
+    await delay(335);
+    pos = n;
+  }
+  await click("sabotage");
+  await delay(9700);
+  console.log(await ev("document.body.innerText"), errors);
+  assert.ok(
+    await ev("document.body.textContent.includes('Prototype complete')"),
+  );
   assert.deepEqual(errors, []);
 } finally {
   ws?.close();

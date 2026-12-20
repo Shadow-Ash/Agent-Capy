@@ -351,3 +351,39 @@ main {
     padding-top: 0;
   }
 }
+
+#menu.cinema {
+  padding: 0;
+  overflow: hidden;
+  background: #100e1b;
+}
+.cinema canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  flex: none;
+}
+.cinema p {
+  position: absolute;
+  bottom: var(--bot);
+  width: 100%;
+  padding: 16px 6%;
+  background: #080b1be8;
+  color: #fff5d8;
+  font-size: clamp(15px, 2.8dvh, 23px);
+  margin: 0;
+}
+.story h2 {
+  margin: 0 0 1dvh;
+  color: #bdff74;
+  font-size: clamp(15px, 3.4dvh, 30px);
+}
+@media (max-height: 400px) {
+  .cinema p {
+    font-size: 14px;
+    padding: 6px;
+  }
+  .story h2 {
+    font-size: 14px;
+  }
+}

@@ -1,3 +1,5 @@
+import { appendFile } from "node:fs/promises";
+import events from "./api/events.js";
 import http from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
@@ -17,6 +19,38 @@ const mime = {
 http
   .createServer(async (req, res) => {
     try {
+      if (req.url === "/api/events") {
+        req.localReport = async (item) => {
+          const path = process.env.CAPY_TEST_LOG || "capy-events.log";
+          if (item) {
+            await appendFile(path, JSON.stringify(item) + "\n");
+            return { saved: true };
+          }
+          const lines = await readFile(path, "utf8").catch((e) => {
+            if (e.code === "ENOENT") return "";
+            throw e;
+          });
+          const list = lines
+              .trim()
+              .split("\n")
+              .filter(Boolean)
+              .map((line) => JSON.parse(line)),
+            totals = {},
+            players = {};
+          for (const x of list) {
+            totals[x.event] = (totals[x.event] || 0) + 1;
+            (players[x.event] ??= new Set()).add(x.player);
+          }
+          return {
+            totals,
+            unique: Object.fromEntries(
+              Object.entries(players).map(([k, v]) => [k, v.size]),
+            ),
+            recent: list.slice(-200).reverse(),
+          };
+        };
+        return await events(req, res);
+      }
       if (!["GET", "HEAD"].includes(req.method)) {
         res.writeHead(405);
         return res.end();

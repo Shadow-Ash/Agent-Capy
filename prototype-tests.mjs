@@ -29,11 +29,12 @@ test("All walkable tiles and patrol points connected", () => {
 });
 test("Walk full mission with active guards", () => {
   const s = makePrototype();
+  s.random = () => 0.3;
   for (const target of [CARD, EXIT]) {
     for (const next of route(s.player.i, target)) {
       const dir = Object.keys(dirs).find((k) => dirs[k] === next - s.player.i);
       steer(s, dir, false);
-      tick(s, 14);
+      tick(s, 16);
       assert.equal(
         s.player.i,
         next,
@@ -91,4 +92,26 @@ test("Swipe runs continuously, stop finishes one tile, walls block", () => {
   stop(s);
   tick(s, 30);
   assert.equal(s.player.i, START + 2);
+});
+
+test("Lab has connected corridors and an accessible scientist", () => {
+  const s = makePrototype(2);
+  try {
+    for (let i = 0; i < W * H; i++)
+      if (walk(i) && i !== START) assert.ok(route(START, i).length, i);
+    assert.equal(s.guards.length, 5);
+    s.random = () => 0.3;
+    for (const n of route(START, EXIT)) {
+      steer(
+        s,
+        Object.keys(dirs).find((k) => dirs[k] === n - s.player.i),
+        false,
+      );
+      tick(s, 16);
+      assert.equal(s.player.i, n);
+    }
+    assert.equal(s.status, "complete");
+  } finally {
+    makePrototype();
+  }
 });

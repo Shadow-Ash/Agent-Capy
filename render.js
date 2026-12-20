@@ -5,6 +5,24 @@ const T = 80,
 let terrain;
 export async function loadArt() {
   const files = [
+    ...["catwing", "gillcrawler", "shellhorn", "scientist"].flatMap((k) => [
+      k + "-walk",
+      k + "-idle",
+    ]),
+    "floor-lab-base",
+    "floor-lab-variant",
+    "wall-lab-base",
+    "wall-lab-variant",
+    "scientist-activate",
+    "scientist-rage",
+    "capy-sabotage",
+    "prop-reactor-active",
+    "prop-reactor-destroyed",
+    "prop-activation-console",
+    "prop-activation-console-broken",
+    "prop-containment-sealed",
+    "prop-containment-broken",
+    "fx-machine-break",
     "capy-idle",
     "capy-walk",
     "guard-idle",
@@ -28,6 +46,10 @@ export async function loadArt() {
       art[n] = im;
     }),
   );
+}
+export { art };
+export function prepareTerrain(level) {
+  const lab = level === 2;
   terrain = document.createElement("canvas");
   terrain.width = W * T;
   terrain.height = H * T;
@@ -38,7 +60,11 @@ export async function loadArt() {
       open = walk(i),
       v = (i * 73 + Math.floor(i / 9) * 5) % 13;
     c.drawImage(
-      art[(open ? "floor" : "wall") + (v < 4 ? "-variant" : "-base")],
+      art[
+        (open ? "floor" : "wall") +
+          (lab ? "-lab" : "") +
+          (v < 4 ? "-variant" : "-base")
+      ],
       a,
       b,
       T,
@@ -59,10 +85,18 @@ export async function loadArt() {
       (x(i) + y(i)) % 2 === 0
     ) {
       c.drawImage(
-        art[["prop-crate", "prop-experiment-tank", "prop-computer"][v]],
-        a + 2,
+        art[
+          lab
+            ? [
+                "prop-containment-sealed",
+                "prop-containment-broken",
+                "prop-computer",
+              ][v]
+            : ["prop-crate", "prop-experiment-tank", "prop-computer"][v]
+        ],
+        a + (lab && v < 2 ? 21 : 2),
         b + 2,
-        T - 4,
+        lab && v < 2 ? 38 : T - 4,
         T - 4,
       );
     }
@@ -71,7 +105,7 @@ export async function loadArt() {
 function actor(c, a, t, player) {
   const moving = a.left > 0,
     cols = player ? (moving ? 6 : 4) : moving ? 4 : 2;
-  const frame = Math.floor(moving ? a.elapsed * 10 : t * 2.5) % cols,
+  const frame = Math.floor(moving ? a.elapsed * 8 : t * 2.5) % cols,
     row = a.face === W ? 0 : a.face === -1 ? 1 : a.face === 1 ? 2 : 3;
   const size = player ? 1.19 : 1.09;
   c.save();
@@ -81,7 +115,7 @@ function actor(c, a, t, player) {
   c.ellipse(0, 0.38, 0.33, 0.1, 0, 0, Math.PI * 2);
   c.fill();
   c.drawImage(
-    art[(player ? "capy" : "guard") + (moving ? "-walk" : "-idle")],
+    art[(player ? "capy" : a.kind) + (moving ? "-walk" : "-idle")],
     96 * frame,
     96 * row,
     96,
@@ -91,7 +125,7 @@ function actor(c, a, t, player) {
     size,
     size,
   );
-  if (!player && a.mode !== "patrol") {
+  if (!player && a.kind !== "scientist" && a.mode !== "patrol") {
     const search = a.mode === "search";
     c.fillStyle = search ? "#ffbe37" : "#ff4549";
     c.beginPath();
@@ -118,13 +152,19 @@ export function draw(canvas, s) {
   c.setTransform(unit, 0, 0, unit, -l * unit, -top * unit);
   c.imageSmoothingEnabled = true;
   c.drawImage(terrain, 0, 0, W, H);
-  c.drawImage(
-    art[s.intel ? "elevator-open" : "elevator-closed"],
-    x(EXIT),
-    y(EXIT),
-    1,
-    1,
-  );
+  if (s.level === 2) {
+    const gx = x(EXIT),
+      gy = y(EXIT);
+    c.drawImage(art["prop-reactor-active"], gx - 0.4, gy - 1.25, 1.8, 1.8);
+    actor(c, { x: gx, y: gy, face: W, kind: "scientist" }, t, false);
+  } else
+    c.drawImage(
+      art[s.intel ? "elevator-open" : "elevator-closed"],
+      x(EXIT),
+      y(EXIT),
+      1,
+      1,
+    );
   if (!s.intel) {
     c.save();
     c.shadowColor = "#95ff55";

@@ -15,9 +15,9 @@ Armed with nothing but his courage and emerald cape, he enters a heavily guarded
 
 ## Play
 
-**Live demo:** Coming soon.
+**Live demo:** https://agent-capy.vercel.app/
 
-The current prototype features Level 01 — The Secret Entrance, a responsive 2D maze adventure with illustrated story scenes, intelligent guards and a two-minute escape mission.
+Play The Secret Entrance and The Forbidden Laboratory. Find the keycard, ride the elevator and stop the scientist. Level 2 unlocks after the first escape.
 
 - Mobile: swipe to move or turn; tap to stop.
 - Desktop: hold WASD or arrow keys.
@@ -43,3 +43,11 @@ Run `npm test` for the automated tests. The original character artwork and norma
 ## License
 
 Free to play and evaluate for personal use. Modification, redistribution, and commercial reuse require prior written permission. See [LICENSE](LICENSE). Third-party components retain their respective licenses.
+
+## Private playtest reports
+
+Local npm start loads .env.local if present. Set CAPY_ADMIN_TOKEN to a long random value in the server environment before starting or deploying. Visit /stats.html and enter that value. Never put credentials in client code. Local npm start appends to capy-events.log outside dist. Rotate this private file as needed. Use HTTPS outside localhost.
+
+Vercel needs UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN (or KV_REST_API_URL and KV_REST_API_TOKEN) for persistent reports. Without storage the function only emits event logs. Redis keeps the last 1,000 events, aggregate totals and unique ID sets. The dashboard displays the latest 200. Use a dedicated database, apply hosting rate limits and clear playtest data after review.
+
+Players get random browser IDs. We collect event, device category, OS family, browser family and timestamp. Privacy signals GPC and DNT disable telemetry. No real names or reliable cross-device identity. Events are self-reported and may be lost offline or spoofed. Counts are for playtesting only.

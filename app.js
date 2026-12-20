@@ -1,4 +1,7 @@
-import { loadArt, draw } from "./render.js";
+import { stage } from "./finale.js";
+import { logGame } from "./metrics.js";
+let level = 1;
+import { loadArt, draw, prepareTerrain } from "./render.js";
 import { makePrototype, steer, stop, update } from "./prototype.js";
 import {
   initPlatform,
@@ -88,13 +91,17 @@ function show(name, html) {
   backVisible(name !== "home");
 }
 function home() {
+  level = 1;
   show(
     "home",
     img("home-background", "bg") +
       sound() +
       img("game-logo", "logo") +
       img("capy-portrait", "hero") +
-      btn("story", save.completed.includes(0) ? "Play again" : "Play"),
+      btn("story", save.completed.includes(0) ? "Play again" : "Play") +
+      (save.completed.includes(0)
+        ? btn("descend", "Continue to Level 2", "link")
+        : ""),
   );
   music("music-menu");
 }
@@ -132,16 +139,21 @@ function start() {
     show("loading", "<p>Opening the laboratory…</p>");
     return;
   }
-  s = makePrototype();
+  s = makePrototype(level);
+  prepareTerrain(level);
+  logGame(level === 1 ? "start" : "lab");
+  $("#card").style.visibility = level === 2 ? "hidden" : "visible";
+
   carry = 0;
   signature = "";
   started = false;
-  info("Swipe to move · Tap to stop");
+  if (level === 2) info("Find the scientist");
+  else info("Swipe to move · Tap to stop");
   resume();
 }
 function resume() {
   show("play", "");
-  music("music-gameplay");
+  music(level === 2 ? "music-forbidden-lab" : "music-gameplay");
   resize();
   hud();
   last = performance.now();
@@ -154,7 +166,11 @@ function pause() {
     "pause",
     sound() +
       '<div class="panel"><h1>Paused</h1><p>' +
-      (s.intel ? "Reach the green elevator." : "Find the access card.") +
+      (level === 2
+        ? "Find the scientist."
+        : s.intel
+          ? "Reach the green elevator."
+          : "Find the access card.") +
       "</p>" +
       btn("resume", "Resume") +
       btn("start", "Restart", "link") +
@@ -164,6 +180,12 @@ function pause() {
 }
 function finish() {
   const win = s.status === "complete";
+  if (win && level === 2) {
+    music(null);
+    chapter(5);
+    return;
+  }
+  logGame(win ? "elevator" : level === 1 ? "failed1" : "failed2");
   if (win && !save.completed.includes(0)) {
     save.completed.push(0);
     saveProgress(save);
@@ -178,10 +200,10 @@ function finish() {
       (win ? "Mission complete!" : s.health ? "Time’s up!" : "Caught!") +
       "</h1><p>" +
       (win
-        ? "The elevator descends. Somewhere below, the scientist is waiting…<br><br>To be continued"
-        : "Turn a corner to break the guards’ line of sight.") +
+        ? "The keycard unlocks one final stop. Deep below the lab, something is stirring."
+        : "Turn a corner to break their line of sight.") +
       "</p>" +
-      btn("start", win ? "Play again" : "Try again") +
+      btn(win ? "descend" : "start", win ? "Take the elevator" : "Try again") +
       btn("home", "Main menu", "link") +
       "</div>",
   );
@@ -242,6 +264,16 @@ document.addEventListener("click", (e) => {
     story: () => story(0),
     next: () => story(scene + 1),
     start,
+    descend: () => {
+      level = 2;
+      chapter(4);
+    },
+    sabotage: finale,
+    ending: ending,
+    replay: () => {
+      level = 1;
+      story(0);
+    },
     pause,
     resume,
     home,
@@ -249,6 +281,80 @@ document.addEventListener("click", (e) => {
   };
   actions[b.dataset.do]?.();
 });
+function chapter(n) {
+  const [name, title, body, action, label] = {
+    4: [
+      "deepest-floor",
+      "02 / The Forbidden Laboratory",
+      "The elevator stops. Something scratches at the glass. Find the scientist before he throws the switch.",
+      "start",
+      "Enter the lab",
+    ],
+    5: [
+      "final-experiment",
+      "The last switch",
+      "His hand hovers over the button. Capy has one chance to break the machine.",
+      "sabotage",
+      "Stop him",
+    ],
+    6: [
+      "trapped",
+      "Prototype complete",
+      "The scientist escaped to the top floor. Every cage is open. And the only way out is up.",
+      "replay",
+      "Play again",
+    ],
+  }[n];
+  show(
+    "story",
+    img("story-0" + n + "-" + name, "bg") +
+      btn("home", "Menu", "skip corner") +
+      "<article><small>" +
+      title +
+      "</small><p>" +
+      body +
+      "</p>" +
+      (n === 6 ? "<h2>To be continued...</h2>" : "") +
+      btn(action, label) +
+      "</article>",
+  );
+}
+function ending() {
+  if (view !== "cinema") return;
+  music(null);
+  logGame("complete");
+  if (!save.completed.includes(1)) save.completed.push(1);
+  saveProgress(save);
+  chapter(6);
+}
+function finale() {
+  show(
+    "cinema",
+    '<canvas width="720" height="1160"></canvas><p aria-live="polite"></p>' +
+      btn("ending", "Skip", "skip corner"),
+  );
+  const screen = menu.querySelector("canvas"),
+    caption = menu.querySelector("p");
+  let time = 0,
+    previous = performance.now(),
+    cue = 0;
+  const sounds = [
+    [2.2, "sfx-machine-break"],
+    [3.35, "sfx-lab-alarm"],
+    [4.7, "sfx-mutant-release"],
+  ];
+  function animate(now) {
+    if (view !== "cinema") return;
+    if (!document.hidden) time += Math.min(0.1, (now - previous) / 1000);
+    previous = now;
+    if (time >= 9) return ending();
+    if (cue < sounds.length && time >= sounds[cue][0]) music(sounds[cue++][1]);
+    let line = stage(screen, time);
+    if (caption.textContent !== line) caption.textContent = line;
+    frame = requestAnimationFrame(animate);
+  }
+  animate(previous);
+}
 function move(d) {
   if (view !== "play") return;
   started = true;
@@ -349,7 +455,8 @@ document.onvisibilitychange = () => {
   if (document.hidden) {
     pause();
     track?.pause();
-  } else if (["home", "story"].includes(view)) music("music-menu");
+  } else if (view === "home" || (view === "story" && level === 1))
+    music("music-menu");
 };
 home();
 loadArt()

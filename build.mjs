@@ -13,6 +13,8 @@ await mkdir(a, { recursive: true });
 const core = [
   "index.html",
   "app.js",
+  "finale.js",
+  "metrics.js",
   "style.css",
   "prototype.js",
   "render.js",
@@ -20,6 +22,7 @@ const core = [
   "manifest.webmanifest",
 ];
 for (const name of core) await copyFile(name, d + name);
+await copyFile("stats.html", d + "stats.html");
 const jobs = [];
 for (const dir of ["story", "branding", "environmentAndMaze", "agentCapy"]) {
   for (const file of await readdir("assets/" + dir)) {
@@ -38,8 +41,29 @@ for (const dir of ["story", "branding", "environmentAndMaze", "agentCapy"]) {
         : name === "game-logo"
           ? 820
           : /variant|prop/.test(name)
-            ? 112
+            ? /reactor|console|containment/.test(name)
+              ? 320
+              : 112
             : 512,
+    ]);
+  }
+}
+for (const dir of ["enemies", "agentCapy", "effects", "environmentAndMaze"]) {
+  for (const file of await readdir("assets/" + dir)) {
+    if (
+      !/^(catwing-|shellhorn-|gillcrawler-|scientist-(?!reference)|capy-sabotage|fx-|floor-lab|wall-lab)/.test(
+        file,
+      )
+    )
+      continue;
+    const src = "assets/" + dir + "/" + file;
+    const { width } = await sharp(src).metadata();
+    jobs.push([
+      src,
+      file.slice(0, -4),
+      dir === "environmentAndMaze"
+        ? 112
+        : (width / 256) * (/activate|rage|sabotage|fx-/.test(file) ? 192 : 96),
     ]);
   }
 }
@@ -58,6 +82,10 @@ for (const size of [192, 512])
     .toFile(d + "icon-" + size + ".png");
 for (const name of [
   "music-gameplay",
+  "music-forbidden-lab",
+  "sfx-machine-break",
+  "sfx-mutant-release",
+  "sfx-lab-alarm",
   "music-menu",
   "sfx-victory",
   "sfx-defeat",

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node server.mjs dist",
+    "start": "node --env-file-if-exists=.env.local server.mjs dist",
     "test": "node --test tests.mjs prototype-tests.mjs",
     "build": "node build.mjs",
     "preview": "node browser-smoke.mjs"

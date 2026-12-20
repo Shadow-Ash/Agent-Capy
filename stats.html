@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><meta name="robots" content="noindex" /><title>
+    Agent Capy | Field reports
+  </title>
+  <style>
+    body {
+      background: #071918;
+      color: #f7f3da;
+      max-width: 970px;
+      margin: auto;
+      padding: 5vw;
+      font: 16px system-ui;
+    }
+    small,
+    strong {
+      color: #baff73;
+    }
+    form,
+    section {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    input,
+    button,
+    article {
+      padding: 14px;
+      border: 1px solid #33534a;
+      background: #102c28;
+      color: inherit;
+      border-radius: 14px;
+    }
+    button {
+      background: #baff73;
+      color: #071918;
+      font-weight: bold;
+    }
+    article {
+      flex: 1;
+      min-width: 110px;
+    }
+    strong {
+      display: block;
+      font-size: 26px;
+    }
+    div {
+      overflow: auto;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      text-align: left;
+      white-space: nowrap;
+    }
+    td,
+    th {
+      padding: 10px;
+      border-bottom: 1px solid #33534a;
+    }
+    p {
+      color: #bccebe;
+    }
+  </style>
+  <small>AGENT CAPY / PRIVATE</small>
+  <h1>Field reports</h1>
+  <form>
+    <input
+      type="password"
+      autocomplete="off"
+      required
+      aria-label="Admin token"
+      placeholder="Admin token"
+    /><button>Load report</button>
+  </form>
+  <p role="status">
+    Counts represent unique browsers. Repeat attempts count separately.
+  </p>
+  <section></section>
+  <div><table></table></div>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    $("form").onsubmit = async (e) => {
+      e.preventDefault();
+      $("section").replaceChildren();
+      $("table").replaceChildren();
+      const token = $("input").value;
+      $("input").value = "";
+      try {
+        const r = await fetch("/api/events", {
+          headers: { Authorization: "Bearer " + token },
+          cache: "no-store",
+        });
+        if (!r.ok)
+          throw Error(
+            r.status === 401
+              ? "Check your admin token."
+              : "Storage unavailable. Check the server configuration.",
+          );
+        const { unique, totals, recent } = await r.json();
+        for (const [k, label] of Object.entries({
+          start: "Started",
+          elevator: "Level 1 clear",
+          lab: "Entered lab",
+          complete: "Completed",
+        })) {
+          const box = document.createElement("article");
+          box.textContent = label;
+          const value = document.createElement("strong");
+          value.textContent = unique[k] || 0;
+          box.append(value, (totals[k] || 0) + " events");
+          $("section").append(box);
+        }
+        $("p").textContent =
+          "Unique browsers and total events. Latest " +
+          recent.length +
+          " events below, in local time.";
+        for (const values of [
+          ["Time", "Player ID", "Event", "Device", "OS", "Browser"],
+          ...recent.map((x) => [
+            new Date(x.at).toLocaleString(),
+            x.player.slice(0, 12),
+            x.event,
+            x.device,
+            x.os,
+            x.browser,
+          ]),
+        ]) {
+          const row = $("table").insertRow();
+          for (const v of values) row.insertCell().textContent = v;
+        }
+      } catch (err) {
+        $("p").textContent = err.message;
+      }
+    };
+  </script>
+</html>
