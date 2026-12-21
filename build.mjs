@@ -5,10 +5,12 @@ import {
   writeFile,
   readFile,
   readdir,
+  rm,
 } from "node:fs/promises";
 import { createHash } from "node:crypto";
 const d = "dist/",
   a = d + "art/";
+await rm(d, { recursive: true, force: true });
 await mkdir(a, { recursive: true });
 const core = [
   "index.html",
@@ -28,7 +30,7 @@ for (const dir of ["story", "branding", "environmentAndMaze", "agentCapy"]) {
   for (const file of await readdir("assets/" + dir)) {
     const name = file.slice(0, -4);
     if (
-      !/^(story-|game-logo|home-background|app-icon|capy-victory|capy-defeat|prop-|floor-variant|wall-variant)/.test(
+      !/^(story-|game-logo|home-background|capy-victory|capy-defeat|prop-|floor-variant|wall-variant)/.test(
         name,
       )
     )

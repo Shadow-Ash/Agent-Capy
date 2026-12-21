@@ -1,140 +1,350 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width,initial-scale=1"
-  /><meta name="robots" content="noindex" /><title>
-    Agent Capy | Field reports
-  </title>
-  <style>
-    body {
-      background: #071918;
-      color: #f7f3da;
-      max-width: 970px;
-      margin: auto;
-      padding: 5vw;
-      font: 16px system-ui;
-    }
-    small,
-    strong {
-      color: #baff73;
-    }
-    form,
-    section {
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    input,
-    button,
-    article {
-      padding: 14px;
-      border: 1px solid #33534a;
-      background: #102c28;
-      color: inherit;
-      border-radius: 14px;
-    }
-    button {
-      background: #baff73;
-      color: #071918;
-      font-weight: bold;
-    }
-    article {
-      flex: 1;
-      min-width: 110px;
-    }
-    strong {
-      display: block;
-      font-size: 26px;
-    }
-    div {
-      overflow: auto;
-    }
-    table {
-      border-collapse: collapse;
-      width: 100%;
-      text-align: left;
-      white-space: nowrap;
-    }
-    td,
-    th {
-      padding: 10px;
-      border-bottom: 1px solid #33534a;
-    }
-    p {
-      color: #bccebe;
-    }
-  </style>
-  <small>AGENT CAPY / PRIVATE</small>
-  <h1>Field reports</h1>
-  <form>
-    <input
-      type="password"
-      autocomplete="off"
-      required
-      aria-label="Admin token"
-      placeholder="Admin token"
-    /><button>Load report</button>
-  </form>
-  <p role="status">
-    Counts represent unique browsers. Repeat attempts count separately.
-  </p>
-  <section></section>
-  <div><table></table></div>
-  <script>
-    const $ = (s) => document.querySelector(s);
-    $("form").onsubmit = async (e) => {
-      e.preventDefault();
-      $("section").replaceChildren();
-      $("table").replaceChildren();
-      const token = $("input").value;
-      $("input").value = "";
-      try {
-        const r = await fetch("/api/events", {
-          headers: { Authorization: "Bearer " + token },
-          cache: "no-store",
-        });
-        if (!r.ok)
-          throw Error(
-            r.status === 401
-              ? "Check your admin token."
-              : "Storage unavailable. Check the server configuration.",
-          );
-        const { unique, totals, recent } = await r.json();
-        for (const [k, label] of Object.entries({
-          start: "Started",
-          elevator: "Level 1 clear",
-          lab: "Entered lab",
-          complete: "Completed",
-        })) {
-          const box = document.createElement("article");
-          box.textContent = label;
-          const value = document.createElement("strong");
-          value.textContent = unique[k] || 0;
-          box.append(value, (totals[k] || 0) + " events");
-          $("section").append(box);
-        }
-        $("p").textContent =
-          "Unique browsers and total events. Latest " +
-          recent.length +
-          " events below, in local time.";
-        for (const values of [
-          ["Time", "Player ID", "Event", "Device", "OS", "Browser"],
-          ...recent.map((x) => [
-            new Date(x.at).toLocaleString(),
-            x.player.slice(0, 12),
-            x.event,
-            x.device,
-            x.os,
-            x.browser,
-          ]),
-        ]) {
-          const row = $("table").insertRow();
-          for (const v of values) row.insertCell().textContent = v;
-        }
-      } catch (err) {
-        $("p").textContent = err.message;
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Agent Capy | Playtest reports</title>
+    <style>
+      * {
+        box-sizing: border-box;
       }
-    };
-  </script>
+      body {
+        background: #071918;
+        color: #f7f3da;
+        max-width: 1180px;
+        margin: auto;
+        padding: clamp(16px, 4vw, 48px);
+        font: 16px system-ui;
+      }
+      h1 {
+        font-size: clamp(28px, 5vw, 42px);
+        margin: 8px 0 20px;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 30px 0 12px;
+      }
+      small,
+      strong {
+        color: #baff73;
+      }
+      form {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      input,
+      button,
+      article {
+        padding: 13px;
+        border: 1px solid #33534a;
+        background: #102c28;
+        color: inherit;
+        border-radius: 12px;
+      }
+      input {
+        flex: 1;
+        min-width: 0;
+      }
+      button {
+        background: #baff73;
+        color: #071918;
+        font-weight: bold;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.65;
+      }
+      input:focus-visible,
+      button:focus-visible {
+        outline: 2px solid #baff73;
+        outline-offset: 3px;
+      }
+      section {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+        gap: 12px;
+      }
+      strong {
+        display: block;
+        font-size: 28px;
+        margin-top: 5px;
+      }
+      article span {
+        display: block;
+        font-size: 13px;
+        color: #bccebe;
+      }
+      .scroll {
+        overflow: auto;
+        border: 1px solid #33534a;
+        border-radius: 12px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        text-align: left;
+        white-space: nowrap;
+        font-size: 14px;
+      }
+      td,
+      th {
+        padding: 10px 12px;
+        border-bottom: 1px solid #33534a;
+      }
+      th {
+        background: #102c28;
+        color: #baff73;
+      }
+      p {
+        color: #bccebe;
+      }
+      #status {
+        min-height: 1.5em;
+      }
+      .muted {
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <small>AGENT CAPY / PRIVATE</small>
+    <h1>Playtest reports</h1>
+    <form>
+      <input
+        type="password"
+        autocomplete="off"
+        required
+        aria-label="Admin token"
+        placeholder="Admin token"
+      /><button>Load report</button>
+    </form>
+    <p id="status" role="status">
+      Enter the private admin token to load the latest report.
+    </p>
+    <main hidden>
+      <section id="cards" aria-label="Overview"></section>
+      <p class="muted">
+        Players are anonymous browser IDs, not verified people. A new attempt
+        starts each time a level is entered or restarted. Timing is active
+        gameplay time, excluding pauses.
+      </p>
+      <h2>Devices</h2>
+      <div class="scroll"><table id="devices"></table></div>
+      <h2>Player activity</h2>
+      <div class="scroll"><table id="players"></table></div>
+      <h2>Recent events</h2>
+      <div class="scroll"><table id="events"></table></div>
+    </main>
+    <script>
+      const $ = (s) => document.querySelector(s);
+      const n = (v) => v || 0,
+        seconds = (v) => (v == null ? "-" : v + "s");
+      function table(selector, head, rows) {
+        const el = $(selector);
+        el.replaceChildren();
+        const header = el.createTHead().insertRow();
+        for (const value of head) {
+          const cell = document.createElement("th");
+          cell.scope = "col";
+          cell.textContent = value;
+          header.append(cell);
+        }
+        const body = el.createTBody();
+        if (!rows.length) {
+          const cell = body.insertRow().insertCell();
+          cell.colSpan = head.length;
+          cell.textContent = "No events yet";
+          return;
+        }
+        for (const values of rows) {
+          const row = body.insertRow();
+          for (const v of values) row.insertCell().textContent = v ?? "-";
+        }
+      }
+      function card(label, value, detail) {
+        const box = document.createElement("article");
+        box.textContent = label;
+        const v = document.createElement("strong");
+        v.textContent = value;
+        const d = document.createElement("span");
+        d.textContent = detail;
+        box.append(v, d);
+        $("#cards").append(box);
+      }
+      $("form").onsubmit = async (e) => {
+        e.preventDefault();
+        $("main").hidden = true;
+        $("#cards").replaceChildren();
+        const token = $("input").value,
+          button = $("button");
+        $("input").value = "";
+        button.disabled = true;
+        $("#status").textContent = "Loading report...";
+        try {
+          const r = await fetch("/api/events", {
+            headers: { Authorization: "Bearer " + token },
+            cache: "no-store",
+          });
+          const data = await r.json();
+          if (!r.ok)
+            throw Error(
+              r.status === 401
+                ? "Check your admin token."
+                : data.error || "Storage unavailable.",
+            );
+          const {
+            unique,
+            totals,
+            recent,
+            devices,
+            players,
+            averageClear,
+            storage,
+          } = data;
+          card("Unique browsers", data.uniquePlayers, "All recorded activity");
+          card(
+            "Level attempts",
+            n(totals.start) + n(totals.lab),
+            n(totals.start) + " L1 / " + n(totals.lab) + " L2",
+          );
+          card(
+            "Level 1 starters",
+            n(unique.start),
+            n(totals.start) + " attempts",
+          );
+          card("Level 2 starters", n(unique.lab), n(totals.lab) + " attempts");
+          card(
+            "Level 1 completed",
+            n(totals.elevator),
+            n(unique.elevator) + " unique browsers",
+          );
+          card(
+            "Level 2 completed",
+            n(totals.lab_clear),
+            n(unique.lab_clear) + " unique browsers",
+          );
+          card(
+            "Prototype finished",
+            n(totals.complete),
+            n(unique.complete) + " unique browsers",
+          );
+          card(
+            "Defeats",
+            n(totals.failed1) + n(totals.failed2),
+            n(totals.failed1) + " L1 / " + n(totals.failed2) + " L2",
+          );
+          card("Average L1 clear", seconds(averageClear[1]), "Successful runs");
+          card("Average L2 clear", seconds(averageClear[2]), "Successful runs");
+          card(
+            "Unfinished attempts",
+            data.unfinished,
+            n(totals.abandoned) + " explicitly abandoned",
+          );
+          table(
+            "#devices",
+            [
+              "Device / OS / browser",
+              "Unique browsers",
+              "Attempts",
+              "Defeats",
+              "L1 clears",
+              "L2 clears",
+              "Prototype finishes",
+            ],
+            devices.map((x) => [
+              x.key,
+              x.unique,
+              x.plays,
+              x.defeats,
+              x.level1,
+              x.level2,
+              x.completed,
+            ]),
+          );
+          table(
+            "#players",
+            [
+              "Anonymous player",
+              "Device",
+              "OS",
+              "Browser",
+              "Attempts",
+              "Defeats",
+              "L1 clears",
+              "L2 clears",
+              "Prototype finishes",
+              "Last seen",
+            ],
+            players.map((x) => [
+              x.key.slice(0, 12),
+              x.device,
+              x.os,
+              x.browser,
+              x.plays,
+              x.defeats,
+              x.level1,
+              x.level2,
+              x.completed,
+              new Date(x.lastSeen).toLocaleString(),
+            ]),
+          );
+          const labels = {
+            start: "Level 1 started",
+            lab: "Level 2 started",
+            elevator: "Level 1 clear",
+            lab_clear: "Level 2 clear",
+            failed1: "Level 1 defeat",
+            failed2: "Level 2 defeat",
+            complete: "Prototype finished",
+            abandoned: "Attempt abandoned",
+          };
+          table(
+            "#events",
+            [
+              "Time",
+              "Player",
+              "Attempt",
+              "Event",
+              "Level",
+              "Device",
+              "OS",
+              "Browser",
+              "Active time",
+              "Remaining",
+              "Reason",
+            ],
+            recent.map((x) => [
+              new Date(x.at).toLocaleString(),
+              x.player.slice(0, 12),
+              x.attempt?.slice(0, 8) || "-",
+              labels[x.event] || x.event,
+              x.level || "-",
+              x.device,
+              x.os,
+              x.browser,
+              seconds(x.elapsed),
+              seconds(x.remaining),
+              x.reason || "-",
+            ]),
+          );
+          $("#status").textContent =
+            (storage === "google-sheets"
+              ? "Google Sheets"
+              : "Local development log") +
+            " / " +
+            data.eventCount +
+            " recorded events; latest " +
+            recent.length +
+            " shown.";
+          $("main").hidden = false;
+        } catch (err) {
+          $("#status").textContent = err.message;
+        } finally {
+          button.disabled = false;
+        }
+      };
+    </script>
+  </body>
 </html>

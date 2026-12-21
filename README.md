@@ -44,10 +44,39 @@ Run `npm test` for the automated tests. The original character artwork and norma
 
 Free to play and evaluate for personal use. Modification, redistribution, and commercial reuse require prior written permission. See [LICENSE](LICENSE). Third-party components retain their respective licenses.
 
-## Private playtest reports
+## Playtest analytics
 
-Local npm start loads .env.local if present. Set CAPY_ADMIN_TOKEN to a long random value in the server environment before starting or deploying. Visit /stats.html and enter that value. Never put credentials in client code. Local npm start appends to capy-events.log outside dist. Rotate this private file as needed. Use HTTPS outside localhost.
+The private dashboard is at [`/stats.html`](https://agent-capy.vercel.app/stats.html). Enter the server's admin token to view the report. Each level entry and retry is an attempt; successful clears, defeats, abandonment via the menu or restart, and prototype completion are recorded separately.
 
-Vercel needs UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN (or KV_REST_API_URL and KV_REST_API_TOKEN) for persistent reports. Without storage the function only emits event logs. Redis keeps the last 1,000 events, aggregate totals and unique ID sets. The dashboard displays the latest 200. Use a dedicated database, apply hosting rate limits and clear playtest data after review.
+### Connect Google Sheets (Vercel)
 
-Players get random browser IDs. We collect event, device category, OS family, browser family and timestamp. Privacy signals GPC and DNT disable telemetry. No real names or reliable cross-device identity. Events are self-reported and may be lost offline or spoofed. Counts are for playtesting only.
+1. In [Google Cloud Console](https://console.cloud.google.com/), select or create a project and [enable the Google Sheets API](https://console.cloud.google.com/apis/library/sheets.googleapis.com).
+2. Create a dedicated [service account](https://console.cloud.google.com/iam-admin/serviceaccounts), then create a JSON key under its **Keys** tab. No project-wide IAM role or domain-wide delegation is needed.
+3. Open the [Agent Capy analytics spreadsheet](https://docs.google.com/spreadsheets/d/1gAOPLuUMiMn3aHblFgAaVR7n_XbHwjc8xc4W7krkuWI/edit). Share it with the JSON file's `client_email` as **Editor**. Keep the spreadsheet private; the service account needs access only to this workbook.
+4. In Vercel project settings, add the following **Production** environment variables.
+
+| Variable | Value |
+| --- | --- |
+| `GOOGLE_SHEETS_CREDENTIALS` | Entire downloaded service-account JSON (secret). |
+| `CAPY_ADMIN_TOKEN` | Long random token (secret), used on the stats page. |
+| `GOOGLE_SHEETS_SPREADSHEET_ID` | Optional. Defaults to the Agent Capy spreadsheet above. |
+
+5. Redeploy the project. Open the game, start a mission, and check that the **Agent Capy Events** tab is created and contains a new event. Test `/stats.html` with the admin token. Existing tabs are left untouched.
+
+Use `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` to generate a private admin token. Never commit the JSON key, token, or local logs. Use Vercel's secret environment settings. See [Google service accounts](https://developers.google.com/identity/protocols/oauth2/service-account) and [Vercel environment variables](https://vercel.com/docs/environment-variables/managing-environment-variables).
+
+Old Redis configuration is no longer used. Existing historical Redis records are not automatically migrated. If credentials are absent or Google denies access, production returns a storage error rather than claiming a successful write.
+
+### Local development
+
+Copy `.env.example` to `.env.local` and set a private `CAPY_ADMIN_TOKEN`. Without Google credentials, `npm start` stores events in a local ignored JSONL log. With Google credentials, the same Sheets integration runs locally; use a separate test spreadsheet for development.
+
+### Data and privacy
+
+- Recorded: random anonymous browser ID, attempt/event IDs, level, event outcome, device category, OS, browser, received timestamp (UTC), active play time, remaining time and defeat/exit reason.
+- Dashboard: unique browsers, attempts by device and by player, defeats, level clears, prototype completions, average clear timings and recent events.
+- DNT and Global Privacy Control disable telemetry. No real names, IP addresses or fingerprinting are collected by the game. Hosting providers may maintain their own access logs.
+- Queued events retry after a connection failure (bounded to 120 events per browser). Reports deduplicate event IDs; offline events can be delayed or lost. Closing a tab leaves an attempt unfinished. These are self-reported playtest statistics, not anti-cheat or verified identities.
+- Keep sheet and dashboard access private. Set a retention period and review/delete playtest records when no longer needed.
+
+Run `npm test` for gameplay, API, report and mocked Sheets tests. Run `npm run preview` with the local server running for browser smoke tests (Chrome required).

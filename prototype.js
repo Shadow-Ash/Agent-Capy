@@ -1,3 +1,5 @@
+export const SPEED_FACTOR = 0.85;
+export const PLAYER_STEP_SECONDS = 0.25 / SPEED_FACTOR;
 const first = [
   "###############",
   "#.....#.......#",
@@ -235,7 +237,8 @@ function guard(s, g, dt) {
   begin(
     g,
     next,
-    ((g.mode === "chase" ? 0.25 : g.mode === "search" ? 0.34 : 0.48) / 0.8) *
+    ((g.mode === "chase" ? 0.25 : g.mode === "search" ? 0.34 : 0.48) /
+      (0.8 * SPEED_FACTOR)) *
       (g.kind === "shellhorn" ? 1.25 : 1),
   );
 }
@@ -268,7 +271,7 @@ export function update(s, dt) {
       s.queued = 0;
     }
     if (s.dir && walk(p.i + s.dir)) {
-      begin(p, p.i + s.dir, 0.25);
+      begin(p, p.i + s.dir, PLAYER_STEP_SECONDS);
       if (!s.hold) s.dir = 0;
     } else s.dir = 0;
   }

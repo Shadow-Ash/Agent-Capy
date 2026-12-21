@@ -1,5 +1,6 @@
 import { appendFile } from "node:fs/promises";
 import events from "./api/events.js";
+import { summarize } from "./report.js";
 import http from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
@@ -20,10 +21,13 @@ http
   .createServer(async (req, res) => {
     try {
       if (req.url === "/api/events") {
-        req.localReport = async (item) => {
+        req.localReport = async (items) => {
           const path = process.env.CAPY_TEST_LOG || "capy-events.log";
-          if (item) {
-            await appendFile(path, JSON.stringify(item) + "\n");
+          if (items) {
+            await appendFile(
+              path,
+              items.map((item) => JSON.stringify(item)).join("\n") + "\n",
+            );
             return { saved: true };
           }
           const lines = await readFile(path, "utf8").catch((e) => {
@@ -31,23 +35,16 @@ http
             throw e;
           });
           const list = lines
-              .trim()
-              .split("\n")
-              .filter(Boolean)
-              .map((line) => JSON.parse(line)),
-            totals = {},
-            players = {};
-          for (const x of list) {
-            totals[x.event] = (totals[x.event] || 0) + 1;
-            (players[x.event] ??= new Set()).add(x.player);
-          }
-          return {
-            totals,
-            unique: Object.fromEntries(
-              Object.entries(players).map(([k, v]) => [k, v.size]),
-            ),
-            recent: list.slice(-200).reverse(),
-          };
+            .split("\n")
+            .filter(Boolean)
+            .flatMap((line) => {
+              try {
+                return [JSON.parse(line)];
+              } catch {
+                return [];
+              }
+            });
+          return { storage: "local-log", ...summarize(list) };
         };
         return await events(req, res);
       }

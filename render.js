@@ -1,4 +1,14 @@
-import { MAP, W, H, x, y, CARD, EXIT, walk } from "./prototype.js";
+import {
+  MAP,
+  W,
+  H,
+  x,
+  y,
+  CARD,
+  EXIT,
+  walk,
+  SPEED_FACTOR,
+} from "./prototype.js";
 const T = 80,
   art = {},
   clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -105,7 +115,8 @@ export function prepareTerrain(level) {
 function actor(c, a, t, player) {
   const moving = a.left > 0,
     cols = player ? (moving ? 6 : 4) : moving ? 4 : 2;
-  const frame = Math.floor(moving ? a.elapsed * 8 : t * 2.5) % cols,
+  const frame =
+      Math.floor(moving ? a.elapsed * 8 * SPEED_FACTOR : t * 2.5) % cols,
     row = a.face === W ? 0 : a.face === -1 ? 1 : a.face === 1 ? 2 : 3;
   const size = player ? 1.19 : 1.09;
   c.save();

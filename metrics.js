@@ -1,11 +1,53 @@
-export function logGame(event) {
+const KEY = "capy-events-queue-v1";
+let busy = false,
+  timer;
+const disabled = () =>
+  navigator.doNotTrack === "1" || navigator.globalPrivacyControl;
+const getQueue = () => {
   try {
-    if (
-      navigator.doNotTrack === "1" ||
-      navigator.globalPrivacyControl ||
-      !crypto.randomUUID
-    )
-      return;
+    return JSON.parse(localStorage.getItem(KEY) || "[]");
+  } catch {
+    return [];
+  }
+};
+const setQueue = (q) =>
+  localStorage.setItem(KEY, JSON.stringify(q.slice(-120)));
+let delay = 1500;
+async function flush() {
+  clearTimeout(timer);
+  if (busy || disabled() || !navigator.onLine) return;
+  let q = getQueue();
+  if (!q.length) return;
+  busy = true;
+  const batch = q.slice(0, 20),
+    ids = new Set(batch.map((x) => x.eventId));
+  try {
+    const r = await fetch("/api/events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(batch),
+      keepalive: true,
+    });
+    if (!r.ok) throw Error("Analytics unavailable");
+    setQueue(getQueue().filter((x) => !ids.has(x.eventId)));
+    delay = 1500;
+  } catch {
+    delay = Math.min(delay * 2, 60000);
+  } finally {
+    busy = false;
+    if (getQueue().length) timer = setTimeout(flush, delay);
+  }
+}
+export function newAttempt() {
+  try {
+    return crypto.randomUUID();
+  } catch {
+    return "";
+  }
+}
+export function logGame(event, details = {}) {
+  try {
+    if (disabled() || !crypto.randomUUID) return;
     let player = localStorage.getItem("capy-player");
     if (!player) {
       player = crypto.randomUUID();
@@ -14,7 +56,8 @@ export function logGame(event) {
     const ua = navigator.userAgent;
     const device =
       /iPad|Tablet/.test(ua) ||
-      (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua))
+      (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua)) ||
+      (/Android/.test(ua) && !/Mobile/.test(ua))
         ? "tablet"
         : /Mobi|Android/.test(ua)
           ? "mobile"
@@ -27,7 +70,9 @@ export function logGame(event) {
           ? "Windows"
           : /Mac/.test(ua)
             ? "Mac"
-            : "Other";
+            : /Linux/.test(ua)
+              ? "Linux"
+              : "Other";
     const browser = /Edg/.test(ua)
       ? "Edge"
       : /Firefox|FxiOS/.test(ua)
@@ -37,11 +82,28 @@ export function logGame(event) {
           : /Safari/.test(ua)
             ? "Safari"
             : "Other";
-    fetch("/api/events", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ player, event, device, os, browser }),
-      keepalive: true,
-    }).catch(() => {});
+    setQueue([
+      ...getQueue(),
+      {
+        player,
+        event,
+        device,
+        os,
+        browser,
+        eventId: crypto.randomUUID(),
+        ...details,
+      },
+    ]);
+    void flush();
   } catch {}
+}
+if (typeof window !== "undefined") {
+  if (disabled()) {
+    try {
+      localStorage.removeItem(KEY);
+    } catch {}
+  } else {
+    window.addEventListener("online", flush);
+    void flush();
+  }
 }

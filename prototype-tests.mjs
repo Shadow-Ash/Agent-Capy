@@ -15,6 +15,8 @@ import {
   sees,
   dirs,
   stop,
+  PLAYER_STEP_SECONDS,
+  SPEED_FACTOR,
 } from "./prototype.js";
 function tick(s, n) {
   for (let i = 0; i < n; i++) update(s, 1 / 60);
@@ -34,7 +36,7 @@ test("Walk full mission with active guards", () => {
     for (const next of route(s.player.i, target)) {
       const dir = Object.keys(dirs).find((k) => dirs[k] === next - s.player.i);
       steer(s, dir, false);
-      tick(s, 16);
+      tick(s, 19);
       assert.equal(
         s.player.i,
         next,
@@ -65,7 +67,7 @@ test("Guards warn, chase, search then patrol", () => {
   s.player.i = START;
   tick(s, 1);
   assert.equal(g.mode, "search");
-  tick(s, 120);
+  tick(s, 160);
   assert.equal(g.mode, "patrol");
 });
 test("Locked elevator, timer and contact damage", () => {
@@ -88,7 +90,7 @@ test("Swipe runs continuously, stop finishes one tile, walls block", () => {
   tick(s, 15);
   assert.equal(s.player.i, START);
   steer(s, "right");
-  tick(s, 18);
+  tick(s, 20);
   stop(s);
   tick(s, 30);
   assert.equal(s.player.i, START + 2);
@@ -107,11 +109,28 @@ test("Lab has connected corridors and an accessible scientist", () => {
         Object.keys(dirs).find((k) => dirs[k] === n - s.player.i),
         false,
       );
-      tick(s, 16);
+      tick(s, 19);
       assert.equal(s.player.i, n);
     }
     assert.equal(s.status, "complete");
   } finally {
     makePrototype();
+  }
+});
+
+test("Both levels use identical player and normal guard movement speeds", () => {
+  for (const level of [1, 2]) {
+    const s = makePrototype(level);
+    s.random = () => 0.3;
+    steer(s, "right", false);
+    tick(s, 1);
+    assert.equal(s.player.duration, 0.25 / 0.85);
+    assert.equal(s.player.duration, PLAYER_STEP_SECONDS);
+    assert.equal(SPEED_FACTOR, 0.85);
+    assert.ok(
+      s.guards.some(
+        (g) => g.kind !== "shellhorn" && g.duration === 0.48 / (0.8 * 0.85),
+      ),
+    );
   }
 });

@@ -1,5 +1,5 @@
 import { stage } from "./finale.js";
-import { logGame } from "./metrics.js";
+import { logGame, newAttempt } from "./metrics.js";
 let level = 1;
 import { loadArt, draw, prepareTerrain } from "./render.js";
 import { makePrototype, steer, stop, update } from "./prototype.js";
@@ -27,7 +27,9 @@ let s,
   scene = 0,
   ready = false,
   signature = "",
-  started = false;
+  started = false,
+  attempt = "",
+  attemptOpen = false;
 const scenes = [
   [
     "story-01-scientist",
@@ -90,7 +92,23 @@ function show(name, html) {
   menu.innerHTML = html;
   backVisible(name !== "home");
 }
+function record(event, reason) {
+  if (!s) return;
+  logGame(event, {
+    attempt: attempt || undefined,
+    level: s.level,
+    elapsed: Math.min(150, Math.round(s.time * 10) / 10),
+    remaining: Math.round(s.remaining * 10) / 10,
+    ...(reason ? { reason } : {}),
+  });
+}
+function abandon(reason) {
+  if (!attemptOpen) return;
+  attemptOpen = false;
+  record("abandoned", reason);
+}
 function home() {
+  abandon("menu");
   level = 1;
   show(
     "home",
@@ -100,8 +118,9 @@ function home() {
       img("capy-portrait", "hero") +
       btn("story", save.completed.includes(0) ? "Play again" : "Play") +
       (save.completed.includes(0)
-        ? btn("descend", "Continue to Level 2", "link")
-        : ""),
+        ? btn("descend", "Continue to Level 2", "secondary")
+        : "") +
+      '<small class="telemetry-note">Anonymous playtest stats. DNT respected.</small>',
   );
   music("music-menu");
 }
@@ -139,9 +158,12 @@ function start() {
     show("loading", "<p>Opening the laboratory…</p>");
     return;
   }
+  abandon("restart");
   s = makePrototype(level);
+  attempt = newAttempt();
+  attemptOpen = true;
   prepareTerrain(level);
-  logGame(level === 1 ? "start" : "lab");
+  record(level === 1 ? "start" : "lab");
   $("#card").style.visibility = level === 2 ? "hidden" : "visible";
 
   carry = 0;
@@ -180,12 +202,22 @@ function pause() {
 }
 function finish() {
   const win = s.status === "complete";
+  attemptOpen = false;
+  record(
+    win
+      ? level === 1
+        ? "elevator"
+        : "lab_clear"
+      : level === 1
+        ? "failed1"
+        : "failed2",
+    win ? undefined : s.health ? "timeout" : "caught",
+  );
   if (win && level === 2) {
     music(null);
     chapter(5);
     return;
   }
-  logGame(win ? "elevator" : level === 1 ? "failed1" : "failed2");
   if (win && !save.completed.includes(0)) {
     save.completed.push(0);
     saveProgress(save);
@@ -322,7 +354,7 @@ function chapter(n) {
 function ending() {
   if (view !== "cinema") return;
   music(null);
-  logGame("complete");
+  record("complete");
   if (!save.completed.includes(1)) save.completed.push(1);
   saveProgress(save);
   chapter(6);

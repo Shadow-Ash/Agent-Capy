@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import { makePrototype, route, dirs, START, CARD, EXIT } from "./prototype.js";
-import { pathfind, DIRS } from "./levels.js";
 const chrome =
     process.env.CHROME_PATH ||
     "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
@@ -184,7 +183,7 @@ try {
     await keyEvent("keydown", right);
     await delay(75);
     await keyEvent("keyup", other);
-    await delay(930);
+    await delay(1150);
     await keyEvent("keyup", right);
     const after = await capyX();
     console.log(right, before, after);
@@ -202,7 +201,7 @@ try {
           key +
           "'}))",
       );
-      await delay(325);
+      await delay(380);
       pos = n;
     }
     if (goal === CARD)
@@ -214,6 +213,24 @@ try {
   await shot("result-review");
   console.log(await ev("document.body.innerText"), errors);
   assert.ok(await ev("document.body.innerText.includes('Mission complete')"));
+  await click("home");
+  for (const [w, h] of [
+    [320, 568],
+    [390, 844],
+    [568, 320],
+    [768, 1024],
+    [1440, 900],
+  ]) {
+    await size(w, h);
+    assert.ok(
+      await ev(
+        '(()=>{const b=document.querySelector(".secondary"),r=b.getBoundingClientRect(),s=getComputedStyle(b);return r.bottom<=innerHeight&&r.top>=0&&r.height>=35&&parseFloat(s.borderTopWidth)>=2&&r.width>120})()',
+      ),
+      "secondary button " + w + "x" + h,
+    );
+  }
+  console.log("5 secondary button layout checks passed");
+  await size(390, 844);
   await click("descend");
   await click("start");
   const engine = await import("./prototype.js");
@@ -224,7 +241,7 @@ try {
       key = "Arrow" + k[0].toUpperCase() + k.slice(1);
     await keyEvent("keydown", key);
     await keyEvent("keyup", key);
-    await delay(335);
+    await delay(380);
     pos = n;
   }
   await click("sabotage");

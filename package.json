@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node --env-file-if-exists=.env.local server.mjs dist",
-    "test": "node --test tests.mjs prototype-tests.mjs",
+    "test": "node --test prototype-tests.mjs report-tests.mjs",
     "build": "node build.mjs",
     "preview": "node browser-smoke.mjs"
   },
