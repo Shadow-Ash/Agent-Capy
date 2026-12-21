@@ -1,74 +1,82 @@
-import { timingSafeEqual } from "node:crypto";
-import { validateEvent, summarize } from "../report.js";
-import { createSheetsStore } from "../sheets.js";
-let store;
-function authorized(req) {
-  const token = process.env.CAPY_ADMIN_TOKEN;
-  if (!token) return false;
-  const expected = Buffer.from("Bearer " + token),
-    actual = Buffer.from(req.headers.authorization || "");
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
-}
-export default async function handler(req, res) {
-  res.setHeader("Cache-Control", "private, no-store");
-  res.setHeader("X-Content-Type-Options", "nosniff");
-  const send = (status, data) => {
-    res.writeHead(status, { "Content-Type": "application/json" });
-    res.end(JSON.stringify(data));
-  };
-  const get = req.method === "GET";
-  if (get && !authorized(req)) return send(401, { error: "Unauthorized" });
-  if (!get && req.method !== "POST")
-    return send(405, { error: "Method not allowed" });
-  let items;
-  if (!get) {
-    if (
-      req.headers["sec-fetch-site"] === "cross-site" ||
-      !req.headers["content-type"]?.startsWith("application/json")
-    )
+import {
+  MAX_BATCH,
+  MAX_BODY_BYTES,
+  validateEvent,
+  createSupabaseWriter,
+} from "../telemetry.js";
+export function createEventsHandler(env = process.env, request = fetch) {
+  return async function events(req, res) {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    const send = (status, data) => {
+      res.writeHead(status, {
+        "Content-Type": "application/json; charset=utf-8",
+      });
+      res.end(JSON.stringify(data));
+    };
+    if (req.method !== "POST") {
+      res.setHeader("Allow", "POST");
+      return send(405, { error: "Method not allowed" });
+    }
+    const site = req.headers["sec-fetch-site"];
+    if (site && !["same-origin", "none"].includes(site))
       return send(403, { error: "Forbidden" });
+    if (
+      String(req.headers["content-type"] || "")
+        .split(";")[0]
+        .trim()
+        .toLowerCase() !== "application/json"
+    )
+      return send(415, { error: "Expected application/json" });
+    if (Number(req.headers["content-length"]) > MAX_BODY_BYTES)
+      return send(413, { error: "Request too large" });
+    let body;
     try {
-      let body = req.body;
+      body = req.body;
       if (body === undefined) {
-        let raw = "";
+        const chunks = [];
+        let size = 0;
         for await (const part of req) {
-          raw += part;
-          if (raw.length > 16384)
+          const chunk = Buffer.from(part);
+          size += chunk.length;
+          if (size > MAX_BODY_BYTES)
             return send(413, { error: "Request too large" });
+          chunks.push(chunk);
         }
-        body = JSON.parse(raw);
+        body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      } else {
+        if (Buffer.isBuffer(body)) body = body.toString("utf8");
+        if (
+          Buffer.byteLength(
+            typeof body === "string" ? body : JSON.stringify(body),
+          ) > MAX_BODY_BYTES
+        )
+          return send(413, { error: "Request too large" });
+        if (typeof body === "string") body = JSON.parse(body);
       }
-      if (typeof body === "string") body = JSON.parse(body);
-      const batch = Array.isArray(body) ? body : [body];
-      if (!batch.length || batch.length > 20)
-        return send(400, { error: "Invalid batch" });
-      items = batch.map((x) => validateEvent(x));
-      if (items.some((x) => !x)) return send(400, { error: "Invalid event" });
     } catch {
       return send(400, { error: "Invalid JSON" });
     }
-  }
-  try {
-    if (process.env.GOOGLE_SHEETS_CREDENTIALS) {
-      store ??= createSheetsStore();
-      if (get)
-        return send(200, {
-          storage: "google-sheets",
-          ...summarize(await store.read()),
-        });
-      await store.append(items);
+    const batch = Array.isArray(body) ? body : [body];
+    if (!batch.length || batch.length > MAX_BATCH)
+      return send(400, { error: "Invalid batch" });
+    const rows = batch.map(validateEvent);
+    const invalid = rows.flatMap((row, index) => (row ? [] : [index]));
+    if (invalid.length) return send(400, { error: "Invalid event", invalid });
+    try {
+      const write = createSupabaseWriter(env, request);
+      // Avoid redundant wire data; the database handles duplicates across requests.
+      await write([
+        ...new Map(rows.map((row) => [row.event_id, row])).values(),
+      ]);
       return send(200, { saved: true });
+    } catch (error) {
+      console.error(
+        "Agent Capy telemetry unavailable:",
+        Number.isInteger(error.status) ? error.status : error.name,
+      );
+      return send(503, { error: "Telemetry storage unavailable" });
     }
-    if (req.localReport) return send(200, await req.localReport(items));
-    return send(503, {
-      error:
-        "Google Sheets is not configured. Set GOOGLE_SHEETS_CREDENTIALS on the server.",
-    });
-  } catch (e) {
-    console.error("Agent Capy storage:", e.status || e.name);
-    return send(503, {
-      error:
-        "Google Sheets storage is unavailable. Check credentials, API access and spreadsheet sharing.",
-    });
-  }
+  };
 }
+export default createEventsHandler();

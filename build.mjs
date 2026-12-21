@@ -24,7 +24,6 @@ const core = [
   "manifest.webmanifest",
 ];
 for (const name of core) await copyFile(name, d + name);
-await copyFile("stats.html", d + "stats.html");
 const jobs = [];
 for (const dir of ["story", "branding", "environmentAndMaze", "agentCapy"]) {
   for (const file of await readdir("assets/" + dir)) {

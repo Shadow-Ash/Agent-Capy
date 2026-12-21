@@ -22,11 +22,15 @@ self.addEventListener("activate", (e) =>
 );
 self.addEventListener("fetch", (e) => {
   const r = e.request;
+  const url = new URL(r.url);
+  const entry = new URL("index.html", self.registration.scope).pathname;
   if (
     r.method !== "GET" ||
-    new URL(r.url).pathname.startsWith("/api/") ||
-    new URL(r.url).pathname.endsWith("/stats.html") ||
-    new URL(r.url).origin !== location.origin ||
+    url.pathname.startsWith("/api/") ||
+    url.origin !== location.origin ||
+    (r.mode === "navigate" &&
+      url.pathname !== entry &&
+      url.pathname !== new URL(self.registration.scope).pathname) ||
     r.headers.has("range")
   )
     return;

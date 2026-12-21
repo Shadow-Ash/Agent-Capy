@@ -44,39 +44,39 @@ Run `npm test` for the automated tests. The original character artwork and norma
 
 Free to play and evaluate for personal use. Modification, redistribution, and commercial reuse require prior written permission. See [LICENSE](LICENSE). Third-party components retain their respective licenses.
 
-## Playtest analytics
+## Playtest analytics (Supabase)
 
-The private dashboard is at [`/stats.html`](https://agent-capy.vercel.app/stats.html). Enter the server's admin token to view the report. Each level entry and retry is an attempt; successful clears, defeats, abandonment via the menu or restart, and prototype completion are recorded separately.
+The game sends anonymous, bounded event batches to its own write-only API. The server validates the records and inserts them into Supabase Postgres; repeated event IDs are ignored. No public dashboard or read API exists.
 
-### Connect Google Sheets (Vercel)
+### Configure production
 
-1. In [Google Cloud Console](https://console.cloud.google.com/), select or create a project and [enable the Google Sheets API](https://console.cloud.google.com/apis/library/sheets.googleapis.com).
-2. Create a dedicated [service account](https://console.cloud.google.com/iam-admin/serviceaccounts), then create a JSON key under its **Keys** tab. No project-wide IAM role or domain-wide delegation is needed.
-3. Open the [Agent Capy analytics spreadsheet](https://docs.google.com/spreadsheets/d/1gAOPLuUMiMn3aHblFgAaVR7n_XbHwjc8xc4W7krkuWI/edit). Share it with the JSON file's `client_email` as **Editor**. Keep the spreadsheet private; the service account needs access only to this workbook.
-4. In Vercel project settings, add the following **Production** environment variables.
+1. Create or open a [Supabase project](https://supabase.com/dashboard). Enable the Data API for the public schema if it is disabled.
+2. Open SQL Editor, paste the complete contents of [supabase.sql](supabase.sql), and run it. The transaction creates the analytics table, indexes, row-level security and private summary views. It can be run again without clearing existing rows.
+3. From the project **Connect** dialog copy the Project URL. From **Settings > API Keys > Publishable and secret API keys**, create or copy a dedicated secret key (starts with `sb_secret_`).
+4. In Vercel project settings, configure these Production environment variables. Keep the key server-only.
 
-| Variable | Value |
-| --- | --- |
-| `GOOGLE_SHEETS_CREDENTIALS` | Entire downloaded service-account JSON (secret). |
-| `CAPY_ADMIN_TOKEN` | Long random token (secret), used on the stats page. |
-| `GOOGLE_SHEETS_SPREADSHEET_ID` | Optional. Defaults to the Agent Capy spreadsheet above. |
+| Variable              | Value                                         |
+| --------------------- | --------------------------------------------- |
+| `SUPABASE_URL`        | `https://<project-ref>.supabase.co`           |
+| `SUPABASE_SECRET_KEY` | Server secret key beginning with `sb_secret_` |
 
-5. Redeploy the project. Open the game, start a mission, and check that the **Agent Capy Events** tab is created and contains a new event. Test `/stats.html` with the admin token. Existing tabs are left untouched.
+5. Redeploy, open the game and start a mission. Check Table Editor > `agent_capy_events`. Use the views below to inspect totals, players and devices. See [Supabase API keys](https://supabase.com/docs/guides/getting-started/api-keys) and [Vercel environment variables](https://vercel.com/docs/environment-variables/managing-environment-variables).
 
-Use `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` to generate a private admin token. Never commit the JSON key, token, or local logs. Use Vercel's secret environment settings. See [Google service accounts](https://developers.google.com/identity/protocols/oauth2/service-account) and [Vercel environment variables](https://vercel.com/docs/environment-variables/managing-environment-variables).
+Use a dedicated Supabase project for analytics when practical. Never expose the secret key in JavaScript, public environment variables or source control. Browser roles have no access to analytics rows, and the server has no read route. A missing or failed Supabase configuration returns a retryable error, not a false successful write. Enable hosting rate limits if needed for the public ingestion endpoint.
 
-Old Redis configuration is no longer used. Existing historical Redis records are not automatically migrated. If credentials are absent or Google denies access, production returns a storage error rather than claiming a successful write.
+### Inspect data in Supabase
 
-### Local development
+| Database object       | Contents                                                                                                                                                         |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agent_capy_events`   | Event, anonymous player and attempt UUIDs, level, device, OS, browser, client event time, database receipt time, active/remaining seconds and defeat/exit reason |
+| `agent_capy_overview` | Unique browsers, starts and clears by level, defeats, abandoned attempts, completions and average clear times                                                    |
+| `agent_capy_players`  | Per-browser play counts, outcomes and first/last seen                                                                                                            |
+| `agent_capy_devices`  | Grouped device, OS and browser activity                                                                                                                          |
 
-Copy `.env.example` to `.env.local` and set a private `CAPY_ADMIN_TOKEN`. Without Google credentials, `npm start` stores events in a local ignored JSONL log. With Google credentials, the same Sheets integration runs locally; use a separate test spreadsheet for development.
+### Local development and privacy
 
-### Data and privacy
+Copy `.env.example` to `.env.local` and supply a test Supabase project URL and secret key if you want to record local playtest events. Without credentials, gameplay remains available and unsent events are retried. Use a separate test project to avoid mixing development data with production.
 
-- Recorded: random anonymous browser ID, attempt/event IDs, level, event outcome, device category, OS, browser, received timestamp (UTC), active play time, remaining time and defeat/exit reason.
-- Dashboard: unique browsers, attempts by device and by player, defeats, level clears, prototype completions, average clear timings and recent events.
-- DNT and Global Privacy Control disable telemetry. No real names, IP addresses or fingerprinting are collected by the game. Hosting providers may maintain their own access logs.
-- Queued events retry after a connection failure (bounded to 120 events per browser). Reports deduplicate event IDs; offline events can be delayed or lost. Closing a tab leaves an attempt unfinished. These are self-reported playtest statistics, not anti-cheat or verified identities.
-- Keep sheet and dashboard access private. Set a retention period and review/delete playtest records when no longer needed.
+DNT and Global Privacy Control disable telemetry. The game does not collect names, IP addresses or device fingerprints; hosting providers may keep their own access logs. Anonymous IDs identify browser storage, not verified people. Gameplay events and client timestamps are self-reported, may be delayed or lost, and are not anti-cheat evidence. Queued events are limited to 120 per browser; retries use stable event IDs. Closing a tab leaves an attempt unfinished. Set an appropriate retention period and keep analytics private.
 
-Run `npm test` for gameplay, API, report and mocked Sheets tests. Run `npm run preview` with the local server running for browser smoke tests (Chrome required).
+Run `npm test` for gameplay and telemetry tests. Run `npm run preview` with the local server running for the Chrome browser smoke test.

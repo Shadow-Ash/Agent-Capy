@@ -5,7 +5,10 @@ const disabled = () =>
   navigator.doNotTrack === "1" || navigator.globalPrivacyControl;
 const getQueue = () => {
   try {
-    return JSON.parse(localStorage.getItem(KEY) || "[]");
+    const q = JSON.parse(localStorage.getItem(KEY) || "[]");
+    return Array.isArray(q)
+      ? q.filter((x) => x && typeof x === "object" && !Array.isArray(x))
+      : [];
   } catch {
     return [];
   }
@@ -28,6 +31,21 @@ async function flush() {
       body: JSON.stringify(batch),
       keepalive: true,
     });
+    if (r.status === 400) {
+      const { invalid } = await r.json();
+      if (Array.isArray(invalid) && invalid.length) {
+        const rejected = new Set(
+          invalid
+            .filter((i) => Number.isInteger(i) && i >= 0 && i < batch.length)
+            .map((i) => batch[i].eventId),
+        );
+        if (rejected.size) {
+          setQueue(getQueue().filter((x) => !rejected.has(x.eventId)));
+          delay = 1500;
+          return;
+        }
+      }
+    }
     if (!r.ok) throw Error("Analytics unavailable");
     setQueue(getQueue().filter((x) => !ids.has(x.eventId)));
     delay = 1500;
@@ -91,6 +109,7 @@ export function logGame(event, details = {}) {
         os,
         browser,
         eventId: crypto.randomUUID(),
+        occurredAt: new Date().toISOString(),
         ...details,
       },
     ]);
