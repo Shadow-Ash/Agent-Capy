@@ -40,6 +40,11 @@ For deployment, import this repository into Vercel. The build configuration is i
 
 Run `npm test` for the automated tests. The original character artwork and normalized runtime sprites are retained for reproducible builds.
 
+## Documentation
+
+- [Documentation](https://drive.google.com/file/d/1zCt7wgPSWtadZt9A_WqI37hD-BaxJu3N/view?usp=sharing)
+- [Technical](https://drive.google.com/file/d/1M_yXAvPFpGoaSsrb2u1_Mtef4e5ZD2Di/view?usp=sharing)
+
 ## Playtest Analytics
 
 Supabase records anonymous gameplay activity to help us understand how many players have tried Agent Capy. No names or personal identities are collected.
